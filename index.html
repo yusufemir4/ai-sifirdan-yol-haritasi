@@ -13,6 +13,7 @@
   <script defer src="./data.js"></script>
   <script defer src="./lintu-extras.js"></script>
   <script defer src="./v3-curriculum.js"></script>
+  <script defer src="./v4-math.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -67,6 +68,12 @@
               <span id="navCountLibrary" class="nav-count">0</span>
             </button>
           </li>
+          <li>
+            <button class="nav-btn" data-tab="matematik" role="tab" aria-selected="false" type="button">
+              <span>6. İleri Matematik Üssü</span>
+              <span id="navCountMath" class="nav-count">0/36</span>
+            </button>
+          </li>
         </ul>
       </nav>
 
@@ -116,6 +123,7 @@
                 <button id="heroStartTourBtn" class="btn btn-primary" type="button">Lintu Turunu Başlat</button>
                 <button id="heroGoLevelsBtn" class="btn" type="button">Seviyelere Git →</button>
                 <button id="heroGoCalendarBtn" class="btn" type="button">12 Aylık Takvim →</button>
+                <button id="heroGoMathBtn" class="btn" type="button">İleri Matematik Üssü →</button>
               </div>
             </div>
             <div class="hero-metrics">
@@ -583,6 +591,148 @@
             </div>
           </div>
         </section>
+
+        <!-- 6. İLERİ MATEMATİK ÜSSÜ -->
+        <section id="tab-matematik" class="tab-panel">
+          <div class="section-hero">
+            <div class="eyebrow">Lise Matematiğinden Araştırmaya · Sıfır Çöp Kaynak</div>
+            <h2>İleri Düzey AI &amp; Mühendislik Matematiği Yol Haritası</h2>
+            <p>TAÜ Beykoz + lise temelinden başlayıp yalnızca altın standart, doğrulanmış kaynaklarla araştırma düzeyine uzanan 9 aşamalı sistem ve kişisel çalışma planlayıcısı.</p>
+          </div>
+
+          <div class="sub-pills" role="tablist" aria-label="İleri Matematik alt sekmeleri" data-subtab-group="matematik">
+            <button class="sub-pill active" data-subtab-group="matematik" data-subtab="sub-math-roadmap" type="button" role="tab" aria-selected="true">9 Aşamalı Yol Haritası</button>
+            <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-planner" type="button" role="tab" aria-selected="false">Kişisel Çalışma Planlayıcısı</button>
+            <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-filter" type="button" role="tab" aria-selected="false">Anti-Çöp Filtresi &amp; Çalışma Sistemi</button>
+            <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-tau" type="button" role="tab" aria-selected="false">TAÜ &amp; Almanca Matematik Köprüsü</button>
+          </div>
+
+          <div id="sub-math-roadmap" class="sub-panel active">
+            <div id="mathStageStepper" class="level-stepper" aria-label="Matematik aşama seçici"></div>
+
+            <div class="toolbar">
+              <label class="filter-label" for="mathFocusFilter">Odak Filtresi:</label>
+              <select id="mathFocusFilter" class="select">
+                <option value="all">Tüm Odaklar</option>
+                <option value="temel">Temel Zemin</option>
+                <option value="ai">AI &amp; LLM</option>
+                <option value="muhendislik">Mühendislik / Kontrol</option>
+                <option value="arastirma">Araştırma Düzeyi</option>
+              </select>
+              <div id="mathProgressBarSummary" class="cal-progress-summary"></div>
+            </div>
+
+            <div id="mathStagesContainer"></div>
+          </div>
+
+          <div id="sub-math-planner" class="sub-panel" hidden>
+            <div class="card math-planner-controls">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">Kişisel Matematik Çalışma Planlayıcısı</h3>
+                  <p class="card-meta">Haftalık tempona, başlangıç-hedef aşamana ve tarihine göre gerçekçi takvim + %30 Teori / %55 Problem / %15 Tekrar dağılımı.</p>
+                </div>
+              </div>
+              <div class="math-planner-grid">
+                <div class="form-row">
+                  <label for="mathPacePreset"><span>Tempo Profili</span></label>
+                  <select id="mathPacePreset" class="select full-width">
+                    <option value="custom">Özel Tempo</option>
+                    <option value="prep">Hazırlık Yılı Dengeli (10 sa/hf)</option>
+                    <option value="ambitious">Hırslı Maraton (16 sa/hf)</option>
+                    <option value="beast">Yoğun Kamp (24 sa/hf)</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="mathHoursPerWeek">
+                    <span>Haftalık Çalışma Saati</span>
+                    <strong id="mathHoursLabel" class="mono">12 saat/hafta</strong>
+                  </label>
+                  <input id="mathHoursPerWeek" class="range-input" type="range" min="4" max="35" step="1" value="12" />
+                </div>
+                <div class="form-row">
+                  <label for="mathStartStage"><span>Başlangıç Aşaması</span></label>
+                  <select id="mathStartStage" class="select full-width">
+                    <option value="0" selected>M0 — Lise Eksik Kapatma</option>
+                    <option value="1">M1 — Kanıt, Mantık &amp; Ayrık Matematik</option>
+                    <option value="2">M2 — Tek &amp; Çok Değişkenli Kalkülüs</option>
+                    <option value="3">M3 — Lineer Cebir</option>
+                    <option value="4">M4 — Olasılık, İstatistik &amp; Bilgi Teorisi</option>
+                    <option value="5">M5 — Diferansiyel Denklemler &amp; Sistemler</option>
+                    <option value="6">M6 — Sayısal Analiz &amp; Optimizasyon</option>
+                    <option value="7">M7 — Derin Öğrenme &amp; İleri Stokastik</option>
+                    <option value="8">M8 — Araştırma AI</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="mathTargetStage"><span>Hedef Aşama</span></label>
+                  <select id="mathTargetStage" class="select full-width">
+                    <option value="0">M0 — Lise Eksik Kapatma</option>
+                    <option value="1">M1 — Kanıt, Mantık &amp; Ayrık Matematik</option>
+                    <option value="2">M2 — Tek &amp; Çok Değişkenli Kalkülüs</option>
+                    <option value="3">M3 — Lineer Cebir</option>
+                    <option value="4">M4 — Olasılık, İstatistik &amp; Bilgi Teorisi</option>
+                    <option value="5">M5 — Diferansiyel Denklemler &amp; Sistemler</option>
+                    <option value="6">M6 — Sayısal Analiz &amp; Optimizasyon</option>
+                    <option value="7">M7 — Derin Öğrenme &amp; İleri Stokastik</option>
+                    <option value="8" selected>M8 — Araştırma AI</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="mathStartDate"><span>Başlangıç Tarihi</span></label>
+                  <input id="mathStartDate" class="input full-width" type="date" value="2026-12-28" />
+                </div>
+              </div>
+            </div>
+
+            <div id="mathPlannerSummary" class="personal-stats-grid mt-md"></div>
+            <div id="mathPlannerOutput" class="mt-md"></div>
+          </div>
+
+          <div id="sub-math-filter" class="sub-panel" hidden>
+            <h3 class="sub-heading" style="margin-top:0;">Boş Kaynak Eleme (Anti-Çöp) Kuralları</h3>
+            <div id="mathAntiGarbageGrid" class="grid-2"></div>
+
+            <h3 class="sub-heading">4 Adımlı Matematik Çalışma Protokolü</h3>
+            <div id="mathStudyProtocolGrid" class="grid-2"></div>
+
+            <div class="card border-brand-gradient mt-lg">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">Sokratik Matematik Koçu Sistem İstemi</h3>
+                  <p class="card-meta">Çözümü hazır vermeden seni kanıta, sezgiye ve bağımsız problem çözmeye yönlendiren AI talimatı.</p>
+                </div>
+                <button id="copyMathCoachBtn" class="btn btn-primary btn-xs" type="button">İstemi Kopyala</button>
+              </div>
+              <pre id="mathCoachPromptText" class="prompt-box"></pre>
+            </div>
+          </div>
+
+          <div id="sub-math-tau" class="sub-panel" hidden>
+            <div id="mathTauIntro" class="callout"></div>
+            <div id="mathTauTipsGrid" class="grid-2 mt-md"></div>
+
+            <h3 class="sub-heading">Almanca–Türkçe–İngilizce Matematik Terimleri</h3>
+            <div class="toolbar">
+              <input id="mathDeSearch" class="input input-search" type="search" placeholder="Almanca, Türkçe veya İngilizce terim ara (örn. Eigenwert, Türev, Matrix)..." />
+              <span id="mathDeCountBadge" class="badge badge-neutral">0 terim</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:24%;">Almanca (DE)</th>
+                    <th style="width:24%;">Türkçe (TR)</th>
+                    <th style="width:22%;">İngilizce (EN)</th>
+                    <th style="width:10%;">Aşama</th>
+                    <th style="width:20%;">Kullanım Notu</th>
+                  </tr>
+                </thead>
+                <tbody id="mathDeTermsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -631,6 +781,8 @@
           <div id="modalQuarterBars" class="bars-stack"></div>
         </div>
       </div>
+
+      <div id="modalMathProgress" class="modal-math-progress-box"></div>
 
       <div class="modal-mini-cal-box">
         <div class="sync-box-head">

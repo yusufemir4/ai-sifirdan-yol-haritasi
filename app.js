@@ -32,7 +32,8 @@
     takvim: "2. 12 Aylık Yıllık & Aylık Takvim (48 Hafta)",
     tarih: "3. Olay Örgüsü (7 Perde) & Kronoloji",
     araclar: "4. Hesaplayıcılar, Ücretsiz GPU, AI & Ekip",
-    kutuphane: "5. Doğrulanmış Kaynak Kütüphanesi & Denetim"
+    kutuphane: "5. Doğrulanmış Kaynak Kütüphanesi & Denetim",
+    matematik: "6. İleri Matematik Üssü (Lise → Araştırma)"
   };
 
   const TR_MONTHS = [
@@ -54,6 +55,16 @@
     return [1, 2, 3, 4].map((w) => `m${mStr}-w${w}`);
   }).flat();
 
+  const DEFAULT_MATH_TOPIC_IDS = Array.from({ length: 9 }, (_, sIdx) =>
+    [1, 2, 3, 4].map((t) => `mt-${sIdx}-${t}`)
+  ).flat();
+
+  const MATH_PACE_PRESETS = {
+    prep: 10,
+    ambitious: 16,
+    beast: 24
+  };
+
   const VRAM_PRESETS = {
     tinystories10m: { paramsM: 10, mode: "mixed", batch: 8, seq: 512, hidden: 256, layers: 6, gradCkpt: false, unsloth: false },
     "gpt2-124m": { paramsM: 124, mode: "mixed", batch: 4, seq: 512, hidden: 768, layers: 12, gradCkpt: true, unsloth: false },
@@ -64,6 +75,7 @@
   let appState = loadInitialState();
   let currentTabId = "baslangic";
   let activeLevelId = "all";
+  let activeMathStageId = "all";
   let calViewMode = "annual";
   let selectedCalMonth = 1;
   let personalViewYear = new Date().getFullYear();
@@ -102,6 +114,14 @@
     return DEFAULT_WEEK_IDS;
   }
 
+  function getMathTopicIds() {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (mathData && Array.isArray(mathData.stages) && mathData.stages.length) {
+      return mathData.stages.flatMap((st) => (st.topics || []).map((t) => t.id));
+    }
+    return DEFAULT_MATH_TOPIC_IDS;
+  }
+
   function getResourceMap() {
     const map = {};
     if (DATA && Array.isArray(DATA.ALL_RESOURCES)) {
@@ -115,6 +135,7 @@
       role: ROLE_LABELS[role] ? role : "ortak",
       topics: {},
       weeks: {},
+      mathTopics: {},
       bookmarks: {},
       activityLog: {},
       loginDays: []
@@ -169,6 +190,7 @@
           role: m && ROLE_LABELS[m.role] ? m.role : "ortak",
           topics: cleanBoolMap(m && m.topics),
           weeks: cleanBoolMap(m && m.weeks),
+          mathTopics: cleanBoolMap(m && m.mathTopics),
           bookmarks: cleanBoolMap(m && m.bookmarks),
           activityLog: cleanActivityLog(m && m.activityLog),
           loginDays: Array.isArray(m && m.loginDays)
@@ -393,6 +415,8 @@
       w: packBitmaskHex(getWeekIds(), member.weeks),
       b: Object.keys(member.bookmarks || {}).filter((k) => member.bookmarks[k])
     };
+    const mathHex = packBitmaskHex(getMathTopicIds(), member.mathTopics);
+    if (/[1-9a-f]/i.test(mathHex)) payload.m = mathHex;
     if (compactDays.length > 0) payload.a = compactDays;
     if (compactLogins.length > 0) payload.l = compactLogins;
     return "LINTU3-" + utf8ToBase64Url(JSON.stringify(payload));
@@ -435,6 +459,7 @@
           : "2026-11",
         topics: unpackBitmaskHex(parsed.t, getTopicIds()),
         weeks: unpackBitmaskHex(parsed.w, getWeekIds()),
+        mathTopics: parsed.m ? unpackBitmaskHex(parsed.m, getMathTopicIds()) : {},
         bookmarks,
         activityLog,
         loginDays
@@ -450,6 +475,7 @@
       role: decoded.role,
       topics: decoded.topics,
       weeks: decoded.weeks,
+      mathTopics: cleanBoolMap(decoded.mathTopics),
       bookmarks: decoded.bookmarks,
       activityLog: cleanActivityLog(decoded.activityLog),
       loginDays: Array.isArray(decoded.loginDays) ? decoded.loginDays : []
@@ -592,6 +618,15 @@
       for (const mo of DATA.ANNUAL_CALENDAR) {
         const w = (mo.weeks || []).find((x) => x.id === itemId);
         if (w) return `Ay ${mo.month} · Hafta ${w.week}: ${w.title}`;
+      }
+    }
+    if (DATA && DATA.MATH_ROADMAP && Array.isArray(DATA.MATH_ROADMAP.stages)) {
+      for (const st of DATA.MATH_ROADMAP.stages) {
+        const mt = (st.topics || []).find((x) => x.id === itemId);
+        if (mt) {
+          const code = st.stageNum !== undefined ? `M${st.stageNum}` : (st.badge || "M");
+          return `Matematik · ${code} · ${mt.title}`;
+        }
       }
     }
     return itemId;
@@ -816,7 +851,10 @@
   function updateMascotTip(tabId) {
     const tipEl = $("mascotTipText");
     if (!tipEl || !DATA || !DATA.MASCOT_TAB_TIPS) return;
-    tipEl.textContent = DATA.MASCOT_TAB_TIPS[tabId] || DATA.MASCOT_TAB_TIPS.baslangic || "";
+    const mathFallback = "İleri Matematik Üssü'nde liseden araştırmaya 9 aşamalı yol haritası, kişisel haftalık planlayıcı ve TAÜ Almanca terimler sözlüğü seni bekliyor!";
+    tipEl.textContent = DATA.MASCOT_TAB_TIPS[tabId]
+      || (tabId === "matematik" ? mathFallback : DATA.MASCOT_TAB_TIPS.baslangic)
+      || "";
   }
 
   /* ---------- İlerleme Özeti & Sayıcılar ---------- */
@@ -824,16 +862,22 @@
     const member = getActiveMember();
     const topicIds = getTopicIds();
     const weekIds = getWeekIds();
+    const mathIds = getMathTopicIds();
     const doneTopics = topicIds.filter((id) => Boolean(member.topics[id])).length;
     const doneWeeks = weekIds.filter((id) => Boolean(member.weeks[id])).length;
+    const doneMath = mathIds.filter((id) => Boolean(member.mathTopics && member.mathTopics[id])).length;
     const totalItems = topicIds.length + weekIds.length;
     const doneTotal = doneTopics + doneWeeks;
     const pct = totalItems > 0 ? Math.round((doneTotal / totalItems) * 100) : 0;
+    const mathPct = mathIds.length > 0 ? Math.round((doneMath / mathIds.length) * 100) : 0;
     return {
       doneTopics,
       totalTopics: topicIds.length,
       doneWeeks,
       totalWeeks: weekIds.length,
+      doneMath,
+      totalMath: mathIds.length,
+      mathPct,
       pct
     };
   }
@@ -851,6 +895,7 @@
     setTxt("navCountCalendar", `${m.doneWeeks}/${m.totalWeeks}`);
     setTxt("navCountTimeline", DATA && DATA.TIMELINE_ITEMS ? String(DATA.TIMELINE_ITEMS.length) : "82");
     setTxt("navCountLibrary", DATA && DATA.ALL_RESOURCES ? String(DATA.ALL_RESOURCES.length) : "143");
+    setTxt("navCountMath", `${m.doneMath}/${m.totalMath}`);
 
     setTxt("sidebarMemberLabel", `${appState.activeMember} · ${ROLE_LABELS[member.role] || member.role}`);
     setTxt("sidebarProgressPct", `%${m.pct}`);
@@ -1855,6 +1900,439 @@
     `).join("");
   }
 
+  /* ---------- 6. İleri Matematik Üssü (v4 — Lise → Araştırma) ---------- */
+  function formatShortTurkishDate(dateObj) {
+    const d = dateObj instanceof Date ? dateObj : new Date();
+    return `${d.getDate()} ${TR_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function parseMathStageIndex(rawVal, fallbackIdx, maxIdx) {
+    const m = /(\d+)/.exec(String(rawVal === undefined || rawVal === null ? "" : rawVal));
+    if (!m) return fallbackIdx;
+    return Math.max(0, Math.min(maxIdx, Number(m[1])));
+  }
+
+  function syncSelectToStageIndex(selectEl, targetIdx) {
+    if (!selectEl || !selectEl.options) return;
+    for (let i = 0; i < selectEl.options.length; i++) {
+      const opt = selectEl.options[i];
+      const m = /(\d+)/.exec(String(opt.value));
+      if (m && Number(m[1]) === targetIdx) {
+        selectEl.value = opt.value;
+        return;
+      }
+    }
+    selectEl.value = String(targetIdx);
+  }
+
+  function populateMathPlannerSelects() {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!mathData || !Array.isArray(mathData.stages) || !mathData.stages.length) return;
+    const stages = mathData.stages;
+
+    const startSel = $("mathStartStage");
+    if (startSel && startSel.options.length === 0) {
+      startSel.innerHTML = stages.map((st, idx) => {
+        const num = st.stageNum !== undefined ? st.stageNum : idx;
+        return `<option value="${num}">M${num} — ${escapeHtml(st.title)}</option>`;
+      }).join("");
+      startSel.value = "0";
+    }
+
+    const targetSel = $("mathTargetStage");
+    if (targetSel && targetSel.options.length === 0) {
+      targetSel.innerHTML = stages.map((st, idx) => {
+        const num = st.stageNum !== undefined ? st.stageNum : idx;
+        return `<option value="${num}">M${num} — ${escapeHtml(st.title)}</option>`;
+      }).join("");
+      const lastNum = stages[stages.length - 1].stageNum !== undefined
+        ? stages[stages.length - 1].stageNum
+        : stages.length - 1;
+      targetSel.value = String(lastNum);
+    }
+
+    const dateEl = $("mathStartDate");
+    if (dateEl && !dateEl.value) {
+      const todayKey = toLocalDateKey(new Date());
+      dateEl.value = dateEl.type === "month" ? todayKey.slice(0, 7) : todayKey;
+    }
+  }
+
+  function renderMathTab() {
+    if (!DATA || !DATA.MATH_ROADMAP) return;
+    populateMathPlannerSelects();
+    renderMathStages();
+    updateMathPlanner();
+    renderMathFilterAndProtocol();
+    renderMathTauSection();
+  }
+
+  function renderMathStages() {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!mathData || !Array.isArray(mathData.stages)) return;
+    const member = getActiveMember();
+    const mathMap = member.mathTopics || {};
+    const focusFilter = ($("mathFocusFilter") ? $("mathFocusFilter").value : "all").trim();
+
+    const stepper = $("mathStageStepper");
+    if (stepper) {
+      const allBtn = `<button type="button" class="level-pill ${activeMathStageId === "all" ? "active" : ""}" data-math-stage-id="all">Tümü (M0–M8)</button>`;
+      const stageBtns = mathData.stages.map((st, idx) => {
+        const done = (st.topics || []).filter((t) => Boolean(mathMap[t.id])).length;
+        const total = (st.topics || []).length;
+        const code = st.stageNum !== undefined ? `M${st.stageNum}` : (st.badge || `M${idx}`);
+        return `
+          <button type="button" class="level-pill ${activeMathStageId === st.id ? "active" : ""}" data-math-stage-id="${escapeHtml(st.id)}">
+            <span>${escapeHtml(code)}</span>
+            <strong>${done}/${total}</strong>
+          </button>
+        `;
+      }).join("");
+      stepper.innerHTML = allBtn + stageBtns;
+    }
+
+    const m = getProgressMetrics();
+    const summaryEl = $("mathProgressBarSummary");
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; width:100%;">
+          <span><strong>${m.doneMath}/${m.totalMath}</strong> konu · <strong>%${m.mathPct}</strong></span>
+          <div class="progress-track" style="flex:1; min-width:140px; max-width:300px;">
+            <div class="progress-fill" style="width:${m.mathPct}%"></div>
+          </div>
+          ${focusFilter !== "all" ? `<span class="small muted">Odak: <strong>${escapeHtml(focusFilter)}</strong></span>` : ""}
+        </div>
+      `;
+    }
+
+    const container = $("mathStagesContainer");
+    if (!container) return;
+
+    const visibleStages = mathData.stages.filter((st) => {
+      if (activeMathStageId !== "all" && st.id !== activeMathStageId) return false;
+      if (focusFilter !== "all") {
+        const needle = focusFilter.toLowerCase();
+        const tags = Array.isArray(st.focusTags) ? st.focusTags : [];
+        const matched = tags.some((tag) => {
+          const low = String(tag || "").toLowerCase();
+          return low === needle || low.includes(needle);
+        });
+        if (!matched) return false;
+      }
+      return true;
+    });
+
+    if (visibleStages.length === 0) {
+      container.innerHTML = `
+        <div class="card">
+          <p class="small muted" style="margin:0;">Seçili aşama ve odak filtresiyle eşleşen içerik bulunamadı. Filtreyi "Tümü" yapabilirsin.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = visibleStages.map((st, idx) => {
+      const doneInStage = (st.topics || []).filter((t) => Boolean(mathMap[t.id])).length;
+      const totalInStage = (st.topics || []).length;
+      const code = st.stageNum !== undefined ? `M${st.stageNum}` : `M${idx}`;
+      const tagsHtml = (st.focusTags || []).map((tag) => `<span class="badge badge-role">${escapeHtml(tag)}</span>`).join("");
+
+      const resourcesHtml = (st.primaryResources || []).map((res) => `
+        <article class="card math-resource-card">
+          <div class="card-head">
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+              ${res.format ? `<span class="badge badge-brand">${escapeHtml(res.format)}</span>` : ""}
+              ${res.level ? `<span class="badge">${escapeHtml(res.level)}</span>` : ""}
+              ${res.freeStatus ? `<span class="badge badge-ok">${escapeHtml(res.freeStatus)}</span>` : ""}
+            </div>
+            <a class="btn btn-primary btn-xs" href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer">Aç ↗</a>
+          </div>
+          <h5 style="margin:6px 0 2px;">${escapeHtml(res.title)}</h5>
+          <p class="small muted" style="margin:0 0 6px;">${escapeHtml(res.author)}</p>
+          ${res.whyBest ? `<p class="small" style="margin:0 0 6px;"><strong>Neden Altın Standart?</strong> ${escapeHtml(res.whyBest)}</p>` : ""}
+          ${res.howToStudy ? `<div class="where-used-box small"><strong>Nasıl Çalış?</strong> ${escapeHtml(res.howToStudy)}</div>` : ""}
+        </article>
+      `).join("");
+
+      const topicsHtml = (st.topics || []).map((t) => {
+        const isDone = Boolean(mathMap[t.id]);
+        return `
+          <article class="topic-card ${isDone ? "done" : ""}">
+            <div class="card-head">
+              <h4 class="card-title">${escapeHtml(t.title)}</h4>
+              <button type="button" class="check-btn ${isDone ? "done" : ""}" data-math-topic-id="${escapeHtml(t.id)}" aria-pressed="${isDone}">
+                ${isDone ? "✓ Tamamlandı" : "○ İşaretle"}
+              </button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin:8px 0;">
+              ${(t.concepts || []).map((c) => `<span class="badge">${escapeHtml(c)}</span>`).join("")}
+            </div>
+            ${t.practiceGoal ? `<p class="small"><strong>Pratik Hedef:</strong> ${escapeHtml(t.practiceGoal)}</p>` : ""}
+            ${t.masteryCheck ? `<div class="where-used-box small"><strong>Anlama Testi:</strong> ${escapeHtml(t.masteryCheck)}</div>` : ""}
+          </article>
+        `;
+      }).join("");
+
+      return `
+        <section class="card level-section math-stage-card" data-math-stage-block="${escapeHtml(st.id)}">
+          <div class="card-head">
+            <div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span class="badge badge-brand">${escapeHtml(st.badge || code)}</span>
+                <span class="badge">${escapeHtml(String(st.durationWeeks || 0))} hafta · ~${escapeHtml(String(st.estimatedHours || 0))} saat</span>
+                ${tagsHtml}
+              </div>
+              <h3 style="margin:8px 0 4px;">${escapeHtml(st.title)}</h3>
+              <p class="small muted" style="margin:0;">${escapeHtml(st.subtitle || "")}</p>
+            </div>
+            <span class="badge ${doneInStage === totalInStage && totalInStage > 0 ? "badge-ok" : ""}">${doneInStage}/${totalInStage} Tamam</span>
+          </div>
+
+          <div class="small" style="margin:10px 0;">
+            <strong>Ön Koşul:</strong> ${escapeHtml(st.prerequisites || "—")}
+          </div>
+
+          <div class="grid-3 math-bridge-grid" style="margin-bottom:10px;">
+            ${st.tauBridge ? `<div class="where-used-box small"><strong>TAÜ &amp; Almanca Köprüsü:</strong> ${escapeHtml(st.tauBridge)}</div>` : ""}
+            ${st.aiConnection ? `<div class="where-used-box small"><strong>Yapay Zeka Karşılığı:</strong> ${escapeHtml(st.aiConnection)}</div>` : ""}
+            ${st.engineeringConnection ? `<div class="where-used-box small"><strong>Mühendislik Karşılığı:</strong> ${escapeHtml(st.engineeringConnection)}</div>` : ""}
+          </div>
+
+          ${st.skipWarning ? `
+            <div class="callout callout-warm skip-warning-box small" style="margin-bottom:12px;">
+              <strong>Neyi OKUMA / Tuzağa Düşme:</strong> ${escapeHtml(st.skipWarning)}
+            </div>
+          ` : ""}
+
+          ${resourcesHtml ? `
+            <h4 style="margin:12px 0 8px;">Altın Standart Doğrulanmış Kaynaklar</h4>
+            <div class="grid-2 math-resources-grid">${resourcesHtml}</div>
+          ` : ""}
+
+          <h4 style="margin:14px 0 8px;">Aşama Konuları (${doneInStage}/${totalInStage})</h4>
+          <div class="topics-grid">${topicsHtml}</div>
+
+          ${st.milestoneProject ? `
+            <div class="where-used-box math-milestone-box small" style="margin-top:12px;">
+              <strong>Aşama Bitirme Projesi:</strong> ${escapeHtml(st.milestoneProject)}
+            </div>
+          ` : ""}
+        </section>
+      `;
+    }).join("");
+  }
+
+  function updateMathPlanner() {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!mathData || !Array.isArray(mathData.stages) || !mathData.stages.length) return null;
+    const stages = mathData.stages;
+    const maxIdx = stages.length - 1;
+    const member = getActiveMember();
+    const mathMap = member.mathTopics || {};
+
+    const hoursEl = $("mathHoursPerWeek");
+    const hoursLabelEl = $("mathHoursLabel");
+    const startSel = $("mathStartStage");
+    const targetSel = $("mathTargetStage");
+    const startDateEl = $("mathStartDate");
+    const summaryEl = $("mathPlannerSummary");
+    const outputEl = $("mathPlannerOutput");
+
+    const rawHours = hoursEl ? Number(hoursEl.value) : 12;
+    const hoursPerWeek = Math.max(4, Math.min(35, Number.isFinite(rawHours) && rawHours > 0 ? rawHours : 12));
+    if (hoursLabelEl) hoursLabelEl.textContent = `${hoursPerWeek} saat/hafta`;
+
+    const startIdx = startSel ? parseMathStageIndex(startSel.value, 0, maxIdx) : 0;
+    let targetIdx = targetSel ? parseMathStageIndex(targetSel.value, maxIdx, maxIdx) : maxIdx;
+    if (startIdx > targetIdx) {
+      targetIdx = startIdx;
+      if (targetSel) syncSelectToStageIndex(targetSel, targetIdx);
+    }
+
+    let startDate = new Date();
+    const rawDate = startDateEl ? String(startDateEl.value || "").trim() : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      startDate = parseDateKey(rawDate);
+    } else if (/^\d{4}-\d{2}$/.test(rawDate)) {
+      const [yy, mm] = rawDate.split("-").map(Number);
+      startDate = new Date(yy, mm - 1, 1);
+    } else {
+      startDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    }
+
+    const selectedStages = stages.slice(startIdx, targetIdx + 1);
+    let totalHours = 0;
+    let cumulativeWeeks = 0;
+    const stageSchedule = selectedStages.map((st, idx) => {
+      const estHours = Math.max(1, Number(st.estimatedHours) || (Number(st.durationWeeks) || 4) * 10);
+      const weeksNeeded = estHours / hoursPerWeek;
+      const stStartDate = new Date(startDate.getTime() + Math.round(cumulativeWeeks * 7) * 86400000);
+      cumulativeWeeks += weeksNeeded;
+      const stEndDate = new Date(startDate.getTime() + Math.round(cumulativeWeeks * 7) * 86400000);
+      totalHours += estHours;
+      const done = (st.topics || []).filter((t) => Boolean(mathMap[t.id])).length;
+      const total = (st.topics || []).length;
+      return {
+        stage: st,
+        code: st.stageNum !== undefined ? `M${st.stageNum}` : `M${startIdx + idx}`,
+        estHours,
+        weeksNeeded,
+        startDateStr: formatShortTurkishDate(stStartDate),
+        endDateStr: formatShortTurkishDate(stEndDate),
+        done,
+        total
+      };
+    });
+
+    const totalWeeks = totalHours / hoursPerWeek;
+    const totalMonths = totalWeeks / 4.345;
+    const endDate = new Date(startDate.getTime() + Math.round(totalWeeks * 7) * 86400000);
+    const endDateStr = formatShortTurkishDate(endDate);
+
+    const theoryHours = Number((hoursPerWeek * 0.30).toFixed(1));
+    const practiceHours = Number((hoursPerWeek * 0.55).toFixed(1));
+    const reviewHours = Number((hoursPerWeek * 0.15).toFixed(1));
+
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div class="stat-pill"><span>Toplam Yük (${selectedStages.length} Aşama)</span><strong>~${totalHours} saat</strong></div>
+        <div class="stat-pill"><span>Tahmini Süre</span><strong>${Math.ceil(totalWeeks)} hafta (~${totalMonths.toFixed(1)} ay)</strong></div>
+        <div class="stat-pill"><span>Tahmini Bitiş</span><strong>${escapeHtml(endDateStr)}</strong></div>
+        <div class="stat-pill"><span>Haftalık 30/55/15</span><strong>${theoryHours}s Teori · ${practiceHours}s Problem · ${reviewHours}s Tekrar</strong></div>
+      `;
+    }
+
+    if (outputEl) {
+      outputEl.innerHTML = `
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-head">
+            <h4 class="card-title" style="margin:0;">Haftalık Çalışma Dağılımı (${hoursPerWeek} saat/hafta)</h4>
+            <span class="badge badge-brand">${escapeHtml(formatShortTurkishDate(startDate))} → ${escapeHtml(endDateStr)}</span>
+          </div>
+          <div class="grid-3" style="margin-top:10px;">
+            <div class="where-used-box small"><strong>Teori (%30):</strong> ${theoryHours} saat/hafta — Kavram, tanım, sezgisel okuma ve not çıkarma.</div>
+            <div class="where-used-box small"><strong>Aktif Problem (%55):</strong> ${practiceHours} saat/hafta — Çözümsüz soru deneme, kanıt ve Python/NumPy doğrulama.</div>
+            <div class="where-used-box small"><strong>Tekrar (%15):</strong> ${reviewHours} saat/hafta — Aralıklı tekrar (spaced repetition) ve hata defteri gözden geçirme.</div>
+          </div>
+        </div>
+        <div class="grid-2 math-planner-grid">
+          ${stageSchedule.map((item) => `
+            <article class="card ${item.done === item.total && item.total > 0 ? "done" : ""}">
+              <div class="card-head">
+                <span class="badge badge-brand">${escapeHtml(item.code)} · ${item.weeksNeeded.toFixed(1)} hafta</span>
+                <span class="badge ${item.done === item.total && item.total > 0 ? "badge-ok" : ""}">${item.done}/${item.total} konu</span>
+              </div>
+              <h4 class="card-title" style="margin:6px 0 4px;">${escapeHtml(item.stage.title)}</h4>
+              <p class="small muted" style="margin:0 0 6px;">${escapeHtml(item.startDateStr)} → ${escapeHtml(item.endDateStr)} · ~${item.estHours} saat</p>
+              ${item.stage.milestoneProject ? `<div class="where-used-box small"><strong>Hedef Çıktı:</strong> ${escapeHtml(item.stage.milestoneProject)}</div>` : ""}
+            </article>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    return {
+      startIdx,
+      targetIdx,
+      hoursPerWeek,
+      totalHours,
+      totalWeeks,
+      totalMonths,
+      endDateStr,
+      theoryHours,
+      practiceHours,
+      reviewHours,
+      stageSchedule
+    };
+  }
+
+  function renderMathFilterAndProtocol() {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!mathData) return;
+
+    const antiGrid = $("mathAntiGarbageGrid");
+    if (antiGrid && Array.isArray(mathData.antiGarbageRules)) {
+      antiGrid.innerHTML = mathData.antiGarbageRules.map((r) => `
+        <article class="card">
+          <div class="card-head">
+            <span class="badge badge-warn">Anti-Çöp Kuralı</span>
+          </div>
+          <h4 class="card-title" style="margin-top:6px;">${escapeHtml(r.title)}</h4>
+          <p class="small"><strong>Tuzak:</strong> ${escapeHtml(r.trap)}</p>
+          <p class="small"><strong>Altın Kural:</strong> ${escapeHtml(r.rule)}</p>
+          ${r.example ? `<div class="where-used-box small"><strong>Örnek:</strong> ${escapeHtml(r.example)}</div>` : ""}
+        </article>
+      `).join("");
+    }
+
+    const protoGrid = $("mathStudyProtocolGrid");
+    if (protoGrid && Array.isArray(mathData.studyProtocol)) {
+      protoGrid.innerHTML = mathData.studyProtocol.map((p) => `
+        <article class="card">
+          <div class="card-head">
+            <span class="badge badge-brand">${escapeHtml(String(p.step))}</span>
+            ${p.ratio ? `<span class="badge badge-ok">${escapeHtml(p.ratio)}</span>` : ""}
+          </div>
+          <h4 class="card-title" style="margin-top:6px;">${escapeHtml(p.title)}</h4>
+          <p class="small">${escapeHtml(p.detail)}</p>
+        </article>
+      `).join("");
+    }
+
+    const coachEl = $("mathCoachPromptText");
+    if (coachEl) {
+      coachEl.textContent = mathData.socraticMathCoachPrompt || "";
+    }
+  }
+
+  function renderMathTauSection() {
+    const tau = DATA && DATA.MATH_ROADMAP && DATA.MATH_ROADMAP.tauContext;
+    if (!tau) return;
+
+    const introEl = $("mathTauIntro");
+    if (introEl) introEl.textContent = tau.intro || "";
+
+    const tipsGrid = $("mathTauTipsGrid");
+    if (tipsGrid && Array.isArray(tau.tips)) {
+      tipsGrid.innerHTML = tau.tips.map((tip, idx) => `
+        <article class="card">
+          <div class="card-head">
+            <span class="badge badge-brand">TAÜ İpucu ${idx + 1}</span>
+          </div>
+          <p class="small" style="margin:6px 0 0;">${escapeHtml(tip)}</p>
+        </article>
+      `).join("");
+    }
+
+    renderMathDeGlossary();
+  }
+
+  function renderMathDeGlossary() {
+    const tau = DATA && DATA.MATH_ROADMAP && DATA.MATH_ROADMAP.tauContext;
+    const tbody = $("mathDeTermsBody");
+    if (!tbody || !tau || !Array.isArray(tau.glossaryDe)) return;
+
+    const q = ($("mathDeSearch") ? $("mathDeSearch").value : "").trim().toLowerCase();
+    const filtered = tau.glossaryDe.filter((g) => {
+      if (!q) return true;
+      const hay = `${g.de || ""} ${g.tr || ""} ${g.en || ""} ${g.stage || ""} ${g.note || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    const badge = $("mathDeCountBadge");
+    if (badge) badge.textContent = `${filtered.length} terim`;
+
+    tbody.innerHTML = filtered.map((g) => `
+      <tr>
+        <td><strong>${escapeHtml(g.de)}</strong></td>
+        <td>${escapeHtml(g.tr)}</td>
+        <td>${escapeHtml(g.en)}</td>
+        <td><span class="badge">${escapeHtml(g.stage)}</span></td>
+        <td class="small muted">${escapeHtml(g.note)}</td>
+      </tr>
+    `).join("");
+  }
+
   /* ---------- İlerleme & Yedek Modalı ---------- */
   function openProgressModal() {
     const modal = $("progressModal");
@@ -1892,6 +2370,7 @@
         <div class="stat-pill"><span>Genel İlerleme</span><strong>%${m.pct}</strong></div>
         <div class="stat-pill"><span>Konular</span><strong>${m.doneTopics}/${m.totalTopics}</strong></div>
         <div class="stat-pill"><span>Haftalar</span><strong>${m.doneWeeks}/${m.totalWeeks}</strong></div>
+        <div class="stat-pill"><span>Matematik</span><strong>${m.doneMath}/${m.totalMath}</strong></div>
         <div class="stat-pill"><span>Yer İmleri</span><strong>${favCount}</strong></div>
       `;
     }
@@ -1934,6 +2413,39 @@
       }).join("");
     }
 
+    const mathProgEl = $("modalMathProgress");
+    if (mathProgEl) {
+      if (mathProgEl.tagName === "SPAN" || mathProgEl.tagName === "STRONG") {
+        mathProgEl.textContent = `${m.doneMath}/${m.totalMath} (%${m.mathPct})`;
+      } else if (DATA && DATA.MATH_ROADMAP && Array.isArray(DATA.MATH_ROADMAP.stages)) {
+        mathProgEl.innerHTML = `
+          <h4 class="modal-subhead" style="margin:0 0 8px;">İleri Matematik İlerlemesi (M0–M8)</h4>
+          <div class="bars-stack">
+            <div class="progress-bar-row">
+              <span><strong>Toplam</strong></span>
+              <div class="progress-track"><div class="progress-fill" style="width:${m.mathPct}%"></div></div>
+              <strong>${m.doneMath}/${m.totalMath} (%${m.mathPct})</strong>
+            </div>
+            ${DATA.MATH_ROADMAP.stages.map((st, idx) => {
+              const done = (st.topics || []).filter((t) => member.mathTopics && member.mathTopics[t.id]).length;
+              const total = (st.topics || []).length || 1;
+              const pct = Math.round((done / total) * 100);
+              const lbl = st.stageNum !== undefined ? `M${st.stageNum}` : (st.badge || `M${idx}`);
+              return `
+                <div class="progress-bar-row">
+                  <span>${escapeHtml(lbl)}</span>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+                  <strong>${done}/${total}</strong>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        mathProgEl.textContent = `${m.doneMath}/${m.totalMath} (%${m.mathPct})`;
+      }
+    }
+
     const syncOut = $("syncCodeOutput");
     if (syncOut) {
       const code = encodeSyncCode();
@@ -1967,6 +2479,7 @@
       `- **Rol:** ${ROLE_LABELS[member.role] || member.role}`,
       `- **Başlangıç:** ${formatCalendarMonthLabel(1, appState.startMonth)}`,
       `- **Genel İlerleme:** %${m.pct} (${m.doneTopics}/${m.totalTopics} konu, ${m.doneWeeks}/${m.totalWeeks} hafta)`,
+      `- **İleri Matematik:** ${m.doneMath}/${m.totalMath} konu (%${m.mathPct})`,
       `- **Çalışma Serisi:** Aktif ${streaks.currentStreak} gün · En uzun ${streaks.longestStreak} gün · Toplam ${streaks.totalDays} aktif gün`,
       "",
       "## Tamamlanan Konular"
@@ -1975,6 +2488,15 @@
       DATA.LEVEL_GROUPS.forEach((lvl) => {
         (lvl.topics || []).forEach((t) => {
           lines.push(`- [${member.topics[t.id] ? "x" : " "}] ${lvl.badge}: ${t.title}`);
+        });
+      });
+    }
+    if (DATA && DATA.MATH_ROADMAP && Array.isArray(DATA.MATH_ROADMAP.stages)) {
+      lines.push("", `## İleri Matematik İlerlemesi (${m.doneMath}/${m.totalMath} · %${m.mathPct})`);
+      DATA.MATH_ROADMAP.stages.forEach((st, idx) => {
+        const code = st.stageNum !== undefined ? `M${st.stageNum}` : (st.badge || `M${idx}`);
+        (st.topics || []).forEach((t) => {
+          lines.push(`- [${member.mathTopics && member.mathTopics[t.id] ? "x" : " "}] ${code} (${st.title}): ${t.title}`);
         });
       });
     }
@@ -2040,6 +2562,8 @@
     renderLevelsTab();
     renderCalendarTab();
     renderLibraryGrid();
+    renderMathStages();
+    updateMathPlanner();
     const modal = $("progressModal");
     if (modal && !modal.hasAttribute("hidden")) {
       renderProgressModal();
@@ -2070,6 +2594,29 @@
       if (lvlPill) {
         activeLevelId = lvlPill.getAttribute("data-level-id") || "all";
         renderLevelsTab();
+        return;
+      }
+
+      const mathStagePill = target.closest("[data-math-stage-id]");
+      if (mathStagePill) {
+        activeMathStageId = mathStagePill.getAttribute("data-math-stage-id") || "all";
+        renderMathStages();
+        return;
+      }
+
+      const mathTopicBtn = target.closest("[data-math-topic-id]");
+      if (mathTopicBtn) {
+        const mtid = mathTopicBtn.getAttribute("data-math-topic-id");
+        const member = getActiveMember();
+        if (!member.mathTopics || typeof member.mathTopics !== "object") {
+          member.mathTopics = {};
+        }
+        const isNowDone = !member.mathTopics[mtid];
+        if (isNowDone) member.mathTopics[mtid] = true;
+        else delete member.mathTopics[mtid];
+        logItemCompletion(member, mtid, isNowDone);
+        saveState();
+        refreshAllProgressUI();
         return;
       }
 
@@ -2234,6 +2781,7 @@
     // Hero kısayolları
     if ($("heroGoLevelsBtn")) $("heroGoLevelsBtn").addEventListener("click", () => switchTab("seviyeler"));
     if ($("heroGoCalendarBtn")) $("heroGoCalendarBtn").addEventListener("click", () => switchTab("takvim"));
+    if ($("heroGoMathBtn")) $("heroGoMathBtn").addEventListener("click", () => switchTab("matematik"));
     if ($("topbarStreakBadge")) {
       $("topbarStreakBadge").addEventListener("click", () => {
         calViewMode = "personal";
@@ -2399,6 +2947,53 @@
       }
     });
 
+    // 6. İleri Matematik Üssü (v4)
+    if ($("mathFocusFilter")) {
+      $("mathFocusFilter").addEventListener("change", renderMathStages);
+    }
+    if ($("mathPacePreset")) {
+      $("mathPacePreset").addEventListener("change", (e) => {
+        const hrs = MATH_PACE_PRESETS[e.target.value];
+        if (hrs && $("mathHoursPerWeek")) {
+          $("mathHoursPerWeek").value = String(hrs);
+        }
+        updateMathPlanner();
+      });
+    }
+    if ($("mathHoursPerWeek")) {
+      const onMathHoursEdit = () => {
+        const presetEl = $("mathPacePreset");
+        if (presetEl) {
+          const val = Number($("mathHoursPerWeek").value);
+          const matchedKey = Object.keys(MATH_PACE_PRESETS).find((k) => MATH_PACE_PRESETS[k] === val);
+          if (matchedKey) {
+            presetEl.value = matchedKey;
+          } else if (Array.from(presetEl.options || []).some((o) => o.value === "custom")) {
+            presetEl.value = "custom";
+          }
+        }
+        updateMathPlanner();
+      };
+      $("mathHoursPerWeek").addEventListener("input", onMathHoursEdit);
+      $("mathHoursPerWeek").addEventListener("change", onMathHoursEdit);
+    }
+    ["mathStartStage", "mathTargetStage", "mathStartDate"].forEach((id) => {
+      const el = $(id);
+      if (el) {
+        el.addEventListener("input", updateMathPlanner);
+        el.addEventListener("change", updateMathPlanner);
+      }
+    });
+    if ($("copyMathCoachBtn")) {
+      $("copyMathCoachBtn").addEventListener("click", () => {
+        const el = $("mathCoachPromptText");
+        if (el) copyText(el.textContent, "Sokratik Matematik Koçu istemi kopyalandı.");
+      });
+    }
+    if ($("mathDeSearch")) {
+      $("mathDeSearch").addEventListener("input", renderMathDeGlossary);
+    }
+
     // İlerleme & Yedek Modalı
     if ($("openProgressBtn")) $("openProgressBtn").addEventListener("click", openProgressModal);
     if ($("sidebarOpenProgressBtn")) $("sidebarOpenProgressBtn").addEventListener("click", openProgressModal);
@@ -2511,6 +3106,7 @@
         const member = getActiveMember();
         member.topics = {};
         member.weeks = {};
+        member.mathTopics = {};
         member.bookmarks = {};
         member.activityLog = {};
         member.loginDays = [];
@@ -2557,6 +3153,7 @@
     renderHistoryTab();
     renderToolsTab();
     renderLibraryTab();
+    renderMathTab();
     const isNewLoginDay = recordDailyLogin(getActiveMember());
     if (isNewLoginDay) saveState();
     updateHeaderAndSidebarProgress();
@@ -2586,6 +3183,8 @@
       getState,
       updateVramCalc,
       updateChinchillaCalc,
+      updateMathPlanner,
+      getMathTopicIds,
       computeStreakStats,
       computeLoginStreak,
       recordDailyLogin,

@@ -1773,6 +1773,164 @@ tr:last-child td {
   border-color: var(--warm);
 }
 
+/* v4 — İleri Matematik Üssü & Kişisel Planlayıcı */
+.math-stage-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.math-stage-card:hover {
+  border-color: var(--border-strong);
+}
+
+.math-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.math-bridge-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.math-bridge-box.ai-bridge {
+  background: var(--brand-soft);
+  border-color: rgba(27, 130, 189, 0.28);
+}
+
+.math-bridge-box.eng-bridge {
+  background: var(--green-soft);
+  border-color: rgba(47, 168, 130, 0.28);
+}
+
+.skip-warning-box {
+  background: linear-gradient(100deg, var(--accent-soft) 0%, var(--warm-soft) 100%);
+  border: 1px solid rgba(224, 45, 79, 0.28);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+.skip-warning-box strong {
+  color: var(--accent);
+}
+
+[data-theme="dark"] .skip-warning-box {
+  border-color: rgba(239, 51, 85, 0.38);
+}
+
+.math-resource-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.math-resource-card:hover {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.math-planner-controls {
+  background: linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 100%);
+}
+
+.math-planner-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.math-planner-grid .form-row {
+  margin-bottom: 0;
+}
+
+.math-schedule-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px 18px;
+  align-items: center;
+}
+
+.math-schedule-row:hover {
+  border-color: var(--border-strong);
+}
+
+.math-split-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  margin: 8px 0 6px;
+}
+
+.math-split-bar > span,
+.math-split-bar > div {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.math-split-theory {
+  background: var(--brand);
+}
+
+.math-split-practice {
+  background: var(--brand-green);
+}
+
+.math-split-review {
+  background: var(--warm);
+}
+
+.math-split-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.modal-math-progress-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.modal-math-progress-box:empty {
+  display: none;
+}
+
 /* Mobile Backdrop */
 .sidebar-backdrop {
   display: none;
@@ -1810,7 +1968,10 @@ tr:last-child td {
   .personal-cal-layout,
   .modal-profile-row,
   .modal-stats-strip,
-  .modal-bars-grid {
+  .modal-bars-grid,
+  .math-bridge-grid,
+  .math-planner-grid,
+  .math-schedule-row {
     grid-template-columns: 1fr;
   }
   .personal-stats-grid {
@@ -1849,7 +2010,7 @@ tr:last-child td {
   .tab-panel {
     display: block !important;
   }
-  .card, .hero-card, .section-hero, .topic-card, .month-card, .week-card, .calc-panel {
+  .card, .hero-card, .section-hero, .topic-card, .month-card, .week-card, .calc-panel, .math-stage-card, .math-resource-card, .math-schedule-row {
     box-shadow: none;
     break-inside: avoid;
   }
