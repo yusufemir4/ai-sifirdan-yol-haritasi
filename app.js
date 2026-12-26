@@ -76,6 +76,7 @@
   let currentTabId = "baslangic";
   let activeLevelId = "all";
   let activeMathStageId = "all";
+  let mathDiagAnswers = [1, 0, 0, 0, 0, 0, 0, 0, 0];
   let calViewMode = "annual";
   let selectedCalMonth = 1;
   let personalViewYear = new Date().getFullYear();
@@ -1958,10 +1959,253 @@
     }
   }
 
+  const MATH_DEP_TIERS = [
+    { label: "Katman 1 · Temel Zemin", stageIds: ["ms-0"] },
+    { label: "Katman 2 · İspat & Mantık", stageIds: ["ms-1"] },
+    { label: "Katman 3 · Paralel Çalışılabilir", stageIds: ["ms-2", "ms-3"] },
+    { label: "Katman 4 · Paralel Çalışılabilir", stageIds: ["ms-4", "ms-5"] },
+    { label: "Katman 5 · Bilgi & Optimizasyon", stageIds: ["ms-6"] },
+    { label: "Katman 6 · Analiz & Ölçü", stageIds: ["ms-7"] },
+    { label: "Katman 7 · Araştırma Ufku", stageIds: ["ms-8"] }
+  ];
+
+  const MATH_DEP_PREREQS = {
+    "ms-0": [],
+    "ms-1": ["ms-0"],
+    "ms-2": ["ms-0", "ms-1"],
+    "ms-3": ["ms-1"],
+    "ms-4": ["ms-2"],
+    "ms-5": ["ms-2", "ms-3"],
+    "ms-6": ["ms-2", "ms-3", "ms-4"],
+    "ms-7": ["ms-1", "ms-2"],
+    "ms-8": ["ms-4", "ms-5", "ms-6"]
+  };
+
+  const MATH_DIAG_QUESTIONS = [
+    { stageCode: "M0", question: "Üstel/logaritmik dönüşümler (e^x, ln x), trigonometrik özdeşlikler ve fonksiyon bileşkesini hatasız yapabiliyor musun?" },
+    { stageCode: "M1", question: "Önermeler mantığı (∀, ∃), tümevarım ve çelişkiyle ispat (proof by contradiction) yazabiliyor musun?" },
+    { stageCode: "M2", question: "Çok değişkenli türev (gradyan, Jacobian, Hessian), zincir kuralı ve Taylor serileriyle rahatça çalışabiliyor musun?" },
+    { stageCode: "M3", question: "Vektör uzayları, özdeğer/özvektör, SVD, ortogonal izdüşüm ve matris kalkülüsüne hakim misin?" },
+    { stageCode: "M4", question: "Bayes teoremi, sürekli/ayrık dağılımlar, beklenti/kovaryans ve Markov zincirlerini uygulayabiliyor musun?" },
+    { stageCode: "M5", question: "Adi diferansiyel denklemler (ODE), Laplace dönüşümü ve Fourier analizi / frekans uzayına hakim misin?" },
+    { stageCode: "M6", question: "Entropi, KL-divergansı, konveks optimizasyon (KKT koşulları) ve sayısal gradyan yöntemlerini biliyor musun?" },
+    { stageCode: "M7", question: "Metrik uzaylar, yakınsama/kompaktlık, ölçü teorisi ve Lebesgue integrali sezgisine sahip misin?" },
+    { stageCode: "M8", question: "Difüzyon SDE'leri, bilgi geometrisi, istatistiksel öğrenme kuramı veya optimal taşıma (Wasserstein) makalelerini okuyabiliyor musun?" }
+  ];
+
+  function computeDiagnosticStartStage(answers) {
+    if (!Array.isArray(answers) || answers.length === 0) return 0;
+    for (let i = 0; i < answers.length; i++) {
+      if (Number(answers[i]) < 2) return i;
+    }
+    return 8;
+  }
+
+  function renderMathNextFocus(memberArg) {
+    const container = $("mathNextFocusCard");
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!container || !mathData || !Array.isArray(mathData.stages)) return;
+
+    const member = memberArg || getActiveMember();
+    const mathMap = (member && member.mathTopics) || {};
+
+    let nextStage = null;
+    let nextTopic = null;
+    for (let i = 0; i < mathData.stages.length; i++) {
+      const st = mathData.stages[i];
+      const topics = st.topics || [];
+      for (let j = 0; j < topics.length; j++) {
+        if (!mathMap[topics[j].id]) {
+          nextStage = st;
+          nextTopic = topics[j];
+          break;
+        }
+      }
+      if (nextTopic) break;
+    }
+
+    if (!nextTopic || !nextStage) {
+      container.innerHTML = `
+        <div class="math-next-main">
+          <div class="eyebrow">Tebrikler · 36/36 Tamamlandı</div>
+          <h3 style="margin:4px 0;">İleri Matematik Üssü'ndeki tüm 36 konuyu tamamladın!</h3>
+          <p class="small muted" style="margin:0;">Lise zemininden araştırma düzeyine kadar tüm aşamaları bitirdin. Artık özgün araştırma makaleleri ve kendi modellerin için sağlam bir matematiksel temel hazır.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const stageCode = nextStage.stageNum !== undefined ? `M${nextStage.stageNum}` : (nextStage.badge || "M0");
+    container.innerHTML = `
+      <div class="math-next-main">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <span class="badge badge-brand">${escapeHtml(stageCode)}</span>
+          <span class="small muted">Sıradaki Odak Konun · ${escapeHtml(nextStage.title)}</span>
+        </div>
+        <h3 style="margin:0 0 6px;">${escapeHtml(nextTopic.title)}</h3>
+        ${nextTopic.practiceGoal ? `<p class="small" style="margin:0 0 6px;"><strong>Pratik Hedef:</strong> ${escapeHtml(nextTopic.practiceGoal)}</p>` : ""}
+        ${nextTopic.masteryCheck ? `<div class="where-used-box small"><strong>Anlama Testi:</strong> ${escapeHtml(nextTopic.masteryCheck)}</div>` : ""}
+      </div>
+      <div class="math-next-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-math-topic-id="${escapeHtml(nextTopic.id)}">✓ Tamamlandı İşaretle</button>
+        <button type="button" class="btn btn-sm" data-jump-math-stage="${escapeHtml(nextStage.id)}">Aşamaya Git →</button>
+      </div>
+    `;
+  }
+
+  function renderMathDepGraph(memberArg) {
+    const container = $("mathDepGraph");
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!container || !mathData || !Array.isArray(mathData.stages)) return;
+
+    const member = memberArg || getActiveMember();
+    const mathMap = (member && member.mathTopics) || {};
+
+    const stageById = {};
+    const statsById = {};
+    mathData.stages.forEach((st, idx) => {
+      stageById[st.id] = st;
+      const topics = st.topics || [];
+      const done = topics.filter((t) => Boolean(mathMap[t.id])).length;
+      statsById[st.id] = {
+        done,
+        total: topics.length,
+        code: st.stageNum !== undefined ? `M${st.stageNum}` : `M${idx}`
+      };
+    });
+
+    const htmlParts = [];
+    MATH_DEP_TIERS.forEach((tier, tIdx) => {
+      if (tIdx > 0) {
+        htmlParts.push(`<div class="math-dep-arrow" aria-hidden="true">↓</div>`);
+      }
+
+      const nodesHtml = tier.stageIds.map((sid) => {
+        const st = stageById[sid];
+        if (!st) return "";
+        const info = statsById[sid];
+        const prereqs = MATH_DEP_PREREQS[sid] || [];
+
+        let status = "locked";
+        let statusLabel = "🔒 Ön Koşul Bekliyor";
+        if (info.total > 0 && info.done >= info.total) {
+          status = "done";
+          statusLabel = "✓ Tamamlandı";
+        } else {
+          const prereqsMet = prereqs.every((pid) => {
+            const pInfo = statsById[pid];
+            if (!pInfo) return true;
+            return pInfo.done >= 2 || (pInfo.total > 0 && pInfo.done >= pInfo.total);
+          });
+          if (prereqsMet) {
+            status = "ready";
+            statusLabel = "⚡ Şimdi Çalış";
+          }
+        }
+
+        const prereqText = prereqs.length
+          ? `Ön koşul: ${prereqs.map((pid) => (statsById[pid] ? statsById[pid].code : pid)).join(", ")}`
+          : "Başlangıç noktası";
+
+        return `
+          <button type="button" class="math-dep-node ${status}" data-jump-math-stage="${escapeHtml(st.id)}">
+            <div class="card-head" style="width:100%; margin-bottom:4px;">
+              <span class="badge badge-brand">${escapeHtml(info.code)}</span>
+              <span class="small mono"><strong>${info.done}/${info.total}</strong></span>
+            </div>
+            <div style="font-weight:600; text-align:left; margin-bottom:4px;">${escapeHtml(st.title)}</div>
+            <div class="small muted" style="text-align:left; margin-bottom:6px;">${escapeHtml(prereqText)}</div>
+            <div class="small" style="font-weight:600; text-align:left;">${statusLabel}</div>
+          </button>
+        `;
+      }).join("");
+
+      htmlParts.push(`
+        <div class="math-dep-tier" data-tier-label="${escapeHtml(tier.label)}">
+          ${nodesHtml}
+        </div>
+      `);
+    });
+
+    container.innerHTML = htmlParts.join("");
+  }
+
+  function renderMathDiagnostic() {
+    const quizEl = $("mathDiagQuiz");
+    const resultEl = $("mathDiagResult");
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    if (!mathData || !Array.isArray(mathData.stages)) return;
+
+    const opts = [
+      { val: 0, label: "Bilmiyorum" },
+      { val: 1, label: "Kısmen" },
+      { val: 2, label: "Hakimim" }
+    ];
+
+    if (quizEl) {
+      quizEl.innerHTML = MATH_DIAG_QUESTIONS.map((item, idx) => {
+        const curVal = Number(mathDiagAnswers[idx]) || 0;
+        const btnsHtml = opts.map((opt) => {
+          const active = curVal === opt.val;
+          return `
+            <button type="button" class="diag-opt-btn ${active ? "active" : ""}" data-diag-stage="${idx}" data-diag-val="${opt.val}" aria-pressed="${active}">
+              ${opt.label}
+            </button>
+          `;
+        }).join("");
+        return `
+          <div class="math-diag-row">
+            <div class="math-diag-q">
+              <span class="badge badge-brand">${escapeHtml(item.stageCode)}</span>
+              <span class="small">${escapeHtml(item.question)}</span>
+            </div>
+            <div class="math-diag-opts" role="group" aria-label="${escapeHtml(item.stageCode)} seviye seçimi">
+              ${btnsHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    if (resultEl) {
+      const recIdx = computeDiagnosticStartStage(mathDiagAnswers);
+      const stages = mathData.stages;
+      const recStage = stages[recIdx] || stages[0];
+      const recCode = recStage && recStage.stageNum !== undefined ? `M${recStage.stageNum}` : `M${recIdx}`;
+      const recAnswer = Number(mathDiagAnswers[recIdx]) || 0;
+
+      const remainingHours = stages.slice(recIdx).reduce((acc, st) => {
+        return acc + Math.max(1, Number(st.estimatedHours) || (Number(st.durationWeeks) || 4) * 10);
+      }, 0);
+
+      let reasonText = "";
+      if (mathDiagAnswers.every((v) => Number(v) >= 2)) {
+        reasonText = "Tüm aşamalarda güçlü bir temele sahipsin; doğrudan M8 Araştırma Düzeyi AI Matematiği ile makale ve ileri teorilere odaklanabilirsin.";
+      } else if (recAnswer === 1) {
+        reasonText = `${recCode} konularına kısmen hakimsin; hızlı bir pekiştirme ve eksik kapatma ile sonraki aşamalarda duvara çarpmadan ilerlersin.`;
+      } else {
+        reasonText = `${recCode} aşaması henüz sıfırdan öğrenmen gereken ilk temel halka; sağlam bir zincir kurmak için buradan başlaman en verimli yol.`;
+      }
+
+      resultEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <span class="badge badge-brand">Önerilen Başlangıç: ${escapeHtml(recCode)}</span>
+          <strong>${escapeHtml(recStage ? recStage.title : "")}</strong>
+        </div>
+        <p class="small" style="margin:0 0 6px;">${escapeHtml(reasonText)}</p>
+        <p class="small muted" style="margin:0;">${escapeHtml(recCode)} → M8 arası tahmini toplam çalışma yükü: <strong>~${remainingHours} saat</strong></p>
+      `;
+    }
+  }
+
   function renderMathTab() {
     if (!DATA || !DATA.MATH_ROADMAP) return;
+    const member = getActiveMember();
     populateMathPlannerSelects();
+    renderMathNextFocus(member);
     renderMathStages();
+    renderMathDepGraph(member);
+    renderMathDiagnostic();
     updateMathPlanner();
     renderMathFilterAndProtocol();
     renderMathTauSection();
@@ -2558,11 +2802,14 @@
 
   /* ---------- Toplu Yenileme & Olay Bağlama ---------- */
   function refreshAllProgressUI() {
+    const member = getActiveMember();
     updateHeaderAndSidebarProgress();
     renderLevelsTab();
     renderCalendarTab();
     renderLibraryGrid();
+    renderMathNextFocus(member);
     renderMathStages();
+    renderMathDepGraph(member);
     updateMathPlanner();
     const modal = $("progressModal");
     if (modal && !modal.hasAttribute("hidden")) {
@@ -2601,6 +2848,26 @@
       if (mathStagePill) {
         activeMathStageId = mathStagePill.getAttribute("data-math-stage-id") || "all";
         renderMathStages();
+        return;
+      }
+
+      const jumpMathStageBtn = target.closest("[data-jump-math-stage]");
+      if (jumpMathStageBtn) {
+        const sid = jumpMathStageBtn.getAttribute("data-jump-math-stage") || "all";
+        activeMathStageId = sid;
+        switchSubtab("matematik", "sub-math-roadmap");
+        renderMathStages();
+        return;
+      }
+
+      const diagOptBtn = target.closest("[data-diag-stage][data-diag-val]");
+      if (diagOptBtn) {
+        const sIdx = Number(diagOptBtn.getAttribute("data-diag-stage"));
+        const val = Number(diagOptBtn.getAttribute("data-diag-val"));
+        if (Number.isInteger(sIdx) && sIdx >= 0 && sIdx < mathDiagAnswers.length && (val === 0 || val === 1 || val === 2)) {
+          mathDiagAnswers[sIdx] = val;
+          renderMathDiagnostic();
+        }
         return;
       }
 
@@ -2993,6 +3260,23 @@
     if ($("mathDeSearch")) {
       $("mathDeSearch").addEventListener("input", renderMathDeGlossary);
     }
+    if ($("applyDiagToPlannerBtn")) {
+      $("applyDiagToPlannerBtn").addEventListener("click", () => {
+        const recIdx = computeDiagnosticStartStage(mathDiagAnswers);
+        const startSel = $("mathStartStage");
+        const targetSel = $("mathTargetStage");
+        if (startSel) syncSelectToStageIndex(startSel, recIdx);
+        if (targetSel) {
+          const curTarget = parseMathStageIndex(targetSel.value, 8, 8);
+          if (curTarget < recIdx) {
+            syncSelectToStageIndex(targetSel, 8);
+          }
+        }
+        updateMathPlanner();
+        switchSubtab("matematik", "sub-math-planner");
+        showToast(`M${recIdx} başlangıç aşaması planlayıcıya uygulandı!`);
+      });
+    }
 
     // İlerleme & Yedek Modalı
     if ($("openProgressBtn")) $("openProgressBtn").addEventListener("click", openProgressModal);
@@ -3184,6 +3468,7 @@
       updateVramCalc,
       updateChinchillaCalc,
       updateMathPlanner,
+      computeDiagnosticStartStage,
       getMathTopicIds,
       computeStreakStats,
       computeLoginStreak,

@@ -600,8 +600,11 @@
             <p>TAÜ Beykoz + lise temelinden başlayıp yalnızca altın standart, doğrulanmış kaynaklarla araştırma düzeyine uzanan 9 aşamalı sistem ve kişisel çalışma planlayıcısı.</p>
           </div>
 
+          <div id="mathNextFocusCard" class="math-next-card" aria-live="polite"></div>
+
           <div class="sub-pills" role="tablist" aria-label="İleri Matematik alt sekmeleri" data-subtab-group="matematik">
             <button class="sub-pill active" data-subtab-group="matematik" data-subtab="sub-math-roadmap" type="button" role="tab" aria-selected="true">9 Aşamalı Yol Haritası</button>
+            <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-map" type="button" role="tab" aria-selected="false">Harita &amp; Seviye Testi</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-planner" type="button" role="tab" aria-selected="false">Kişisel Çalışma Planlayıcısı</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-filter" type="button" role="tab" aria-selected="false">Anti-Çöp Filtresi &amp; Çalışma Sistemi</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-tau" type="button" role="tab" aria-selected="false">TAÜ &amp; Almanca Matematik Köprüsü</button>
@@ -623,6 +626,32 @@
             </div>
 
             <div id="mathStagesContainer"></div>
+          </div>
+
+          <div id="sub-math-map" class="sub-panel" hidden>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">Aşama Bağımlılık Haritası (Hangi Sırayla, Hangileri Paralel?)</h3>
+                  <p class="card-meta">M0 → M8 arasındaki gerçek ön-koşul akışını ve paralel çalışılabilen aşamaları gör. Herhangi bir aşama düğümüne tıkladığında doğrudan o aşamanın konularına atlarsın.</p>
+                </div>
+              </div>
+              <div id="mathDepGraph" class="math-dep-flow"></div>
+            </div>
+
+            <div class="card mt-lg">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">Hızlı Seviye Tanı Testi (M0–M8)</h3>
+                  <p class="card-meta">Her aşama için "Hiç bilmiyorum / Kısmen / Hakimim" seç, önerilen başlangıç aşamanı ve kalan tahmini çalışma süreni anında hesapla.</p>
+                </div>
+              </div>
+              <div id="mathDiagQuiz" class="math-diag-grid"></div>
+              <div class="math-diag-footer mt-md">
+                <div id="mathDiagResult" class="math-diag-result"></div>
+                <button id="applyDiagToPlannerBtn" class="btn btn-primary btn-sm" type="button">Önerilen Aşamayı Planlayıcıya Uygula →</button>
+              </div>
+            </div>
           </div>
 
           <div id="sub-math-planner" class="sub-panel" hidden>
