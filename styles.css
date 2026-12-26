@@ -2144,6 +2144,118 @@ tr:last-child td {
   border-left-color: var(--brand);
 }
 
+/* v4.2 — Makale Makale Matematik (24 Makale) */
+.paper-math-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.paper-math-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.paper-math-card.done {
+  background: linear-gradient(155deg, var(--surface) 0%, var(--green-soft) 100%);
+  border-color: var(--brand-green);
+}
+
+[data-theme="dark"] .paper-math-card.done {
+  border-color: rgba(101, 195, 159, 0.55);
+}
+
+.paper-eq-box {
+  font-family: var(--font-mono);
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand);
+  border-radius: 10px;
+  padding: 10px 13px;
+  overflow-x: auto;
+  word-break: break-word;
+}
+
+[data-theme="dark"] .paper-eq-box {
+  background: rgba(14, 19, 24, 0.55);
+  border-color: var(--border);
+  border-left-color: var(--brand);
+}
+
+.paper-req-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.paper-req-list button,
+.paper-req-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(27, 130, 189, 0.28);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-family: var(--font-body);
+  font-size: 11.8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.paper-req-list button:hover,
+.paper-req-pill:hover {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .paper-req-list button,
+[data-theme="dark"] .paper-req-pill {
+  border-color: rgba(47, 151, 209, 0.4);
+}
+
+.paper-unlock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.paper-unlock-badge.unlocked {
+  background: var(--green-soft);
+  color: var(--brand-green);
+  border-color: rgba(47, 168, 130, 0.32);
+}
+
+.paper-unlock-badge.locked {
+  background: var(--warm-soft);
+  color: var(--warm);
+  border-color: rgba(185, 112, 8, 0.28);
+}
+
+[data-theme="dark"] .paper-unlock-badge.unlocked {
+  border-color: rgba(101, 195, 159, 0.4);
+}
+
+[data-theme="dark"] .paper-unlock-badge.locked {
+  border-color: rgba(227, 169, 58, 0.35);
+}
+
 /* Mobile Backdrop */
 .sidebar-backdrop {
   display: none;

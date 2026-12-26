@@ -137,6 +137,7 @@
       topics: {},
       weeks: {},
       mathTopics: {},
+      mathPapers: {},
       bookmarks: {},
       activityLog: {},
       loginDays: []
@@ -192,6 +193,7 @@
           topics: cleanBoolMap(m && m.topics),
           weeks: cleanBoolMap(m && m.weeks),
           mathTopics: cleanBoolMap(m && m.mathTopics),
+          mathPapers: cleanBoolMap(m && m.mathPapers),
           bookmarks: cleanBoolMap(m && m.bookmarks),
           activityLog: cleanActivityLog(m && m.activityLog),
           loginDays: Array.isArray(m && m.loginDays)
@@ -477,6 +479,7 @@
       topics: decoded.topics,
       weeks: decoded.weeks,
       mathTopics: cleanBoolMap(decoded.mathTopics),
+      mathPapers: cleanBoolMap(decoded.mathPapers),
       bookmarks: decoded.bookmarks,
       activityLog: cleanActivityLog(decoded.activityLog),
       loginDays: Array.isArray(decoded.loginDays) ? decoded.loginDays : []
@@ -629,6 +632,10 @@
           return `Matematik · ${code} · ${mt.title}`;
         }
       }
+    }
+    if (DATA && DATA.MATH_ROADMAP && Array.isArray(DATA.MATH_ROADMAP.paperMathMap)) {
+      const pm = DATA.MATH_ROADMAP.paperMathMap.find((x) => x.id === itemId);
+      if (pm) return `Makale · ${pm.title}`;
     }
     return itemId;
   }
@@ -2198,12 +2205,151 @@
     }
   }
 
+  function isMathPaperUnlocked(paper, stages, mathMap) {
+    if (!paper || !paper.minStage || paper.minStage === "ms-0") return true;
+    const minIdx = stages.findIndex((st) => st.id === paper.minStage);
+    if (minIdx <= 0) return true;
+
+    const doneInStage = (st) => (st && Array.isArray(st.topics)
+      ? st.topics.filter((t) => Boolean(mathMap[t.id])).length
+      : 0);
+
+    if (doneInStage(stages[minIdx]) >= 2) return true;
+    return stages.slice(0, minIdx).every((st) => doneInStage(st) >= 2);
+  }
+
+  function renderMathPapersSection(memberArg) {
+    const mathData = DATA && DATA.MATH_ROADMAP;
+    const grid = $("mathPapersGrid");
+    if (!mathData || !Array.isArray(mathData.paperMathMap)) return;
+
+    const member = memberArg || getActiveMember();
+    const mathMap = (member && member.mathTopics) || {};
+    const papersMap = (member && member.mathPapers) || {};
+    const stages = Array.isArray(mathData.stages) ? mathData.stages : [];
+    const papers = mathData.paperMathMap;
+
+    const stageCodeById = {};
+    stages.forEach((st, idx) => {
+      stageCodeById[st.id] = st.stageNum !== undefined ? `M${st.stageNum}` : `M${idx}`;
+    });
+
+    let doneCount = 0;
+    let unlockedCount = 0;
+    const enriched = papers.map((p) => {
+      const isDone = Boolean(papersMap[p.id]);
+      const unlocked = isMathPaperUnlocked(p, stages, mathMap);
+      if (isDone) doneCount += 1;
+      if (unlocked) unlockedCount += 1;
+      return { paper: p, isDone, unlocked };
+    });
+
+    const summaryEl = $("mathPaperSummary");
+    if (summaryEl) {
+      const pct = papers.length > 0 ? Math.round((doneCount / papers.length) * 100) : 0;
+      summaryEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; width:100%;">
+          <span><strong>${doneCount}/${papers.length}</strong> makale okundu &amp; türetildi (%${pct})</span>
+          <div class="progress-track" style="flex:1; min-width:120px; max-width:240px;">
+            <div class="progress-fill" style="width:${pct}%"></div>
+          </div>
+          <span class="badge badge-ok">🔓 ${unlockedCount}/${papers.length} makale kilidi açık</span>
+        </div>
+      `;
+    }
+
+    const q = ($("mathPaperSearch") ? $("mathPaperSearch").value : "").trim().toLowerCase();
+    const stageFilter = ($("mathPaperStageFilter") ? $("mathPaperStageFilter").value : "all").trim();
+    const diffFilter = ($("mathPaperDiffFilter") ? $("mathPaperDiffFilter").value : "all").trim();
+
+    const filtered = enriched.filter(({ paper: p }) => {
+      if (stageFilter !== "all") {
+        const reqMatch = Array.isArray(p.requiredMath) && p.requiredMath.some((r) => r.stageId === stageFilter);
+        if (p.minStage !== stageFilter && !reqMatch) return false;
+      }
+      if (diffFilter !== "all" && p.difficulty !== diffFilter) return false;
+      if (q) {
+        const reqHay = (p.requiredMath || []).map((r) => `${r.stageId} ${stageCodeById[r.stageId] || ""} ${r.topic}`).join(" ");
+        const hay = `${p.title || ""} ${p.authors || ""} ${p.year || ""} ${p.category || ""} ${p.difficulty || ""} ${p.minStageBadge || ""} ${p.keyEquation || ""} ${p.equationPlain || ""} ${reqHay}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const countBadge = $("mathPaperCountBadge");
+    if (countBadge) countBadge.textContent = `${filtered.length} makale`;
+
+    if (!grid) return;
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="card">
+          <p class="small muted" style="margin:0;">Filtreyle eşleşen makale bulunamadı. Arama veya filtreyi temizleyebilirsin.</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(({ paper: p, isDone, unlocked }) => {
+      const reqHtml = (p.requiredMath || []).map((req) => {
+        const code = stageCodeById[req.stageId] || String(req.stageId || "").toUpperCase();
+        return `
+          <button type="button" class="badge badge-brand" data-jump-math-stage="${escapeHtml(req.stageId)}" title="${escapeHtml(code)} aşamasına git">
+            ${escapeHtml(code)} · ${escapeHtml(req.topic)}
+          </button>
+        `;
+      }).join("");
+
+      return `
+        <article class="card paper-math-card ${isDone ? "done" : ""}">
+          <div class="card-head">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span class="badge mono">#${escapeHtml(String(p.order || ""))} · ${escapeHtml(String(p.year || ""))}</span>
+              ${p.difficulty ? `<span class="badge">${escapeHtml(p.difficulty)}</span>` : ""}
+              ${p.category ? `<span class="badge badge-role">${escapeHtml(p.category)}</span>` : ""}
+              <span class="paper-unlock-badge ${unlocked ? "unlocked" : "locked"}">
+                ${unlocked ? "🔓 Okumaya Hazırsın" : `🔒 Önce ${escapeHtml(p.minStageBadge || p.minStage)}`}
+              </span>
+            </div>
+            <button type="button" class="check-btn ${isDone ? "done" : ""}" data-math-paper-id="${escapeHtml(p.id)}" aria-pressed="${isDone}">
+              ${isDone ? "✓ Okudum &amp; Türettim" : "○ Okudum &amp; Türettim"}
+            </button>
+          </div>
+
+          <h4 class="card-title" style="margin:8px 0 2px;">${escapeHtml(p.title)}</h4>
+          <p class="small muted" style="margin:0 0 8px;">${escapeHtml(p.authors || "")}</p>
+
+          ${reqHtml ? `
+            <div class="small" style="margin-bottom:8px;">
+              <strong>Gerekli Matematik Konuları:</strong>
+              <div class="paper-req-list">${reqHtml}</div>
+            </div>
+          ` : ""}
+
+          ${p.keyEquation ? `
+            <div class="paper-eq-box mono">${escapeHtml(p.keyEquation)}</div>
+          ` : ""}
+          ${p.equationPlain ? `<p class="small muted" style="margin:6px 0 8px;">${escapeHtml(p.equationPlain)}</p>` : ""}
+
+          ${p.studyOrder ? `<div class="where-used-box small" style="margin-bottom:8px;"><strong>Okuma Sırası:</strong> ${escapeHtml(p.studyOrder)}</div>` : ""}
+          ${p.paperExercise ? `<div class="where-used-box small" style="margin-bottom:10px;"><strong>Alıştırma:</strong> ${escapeHtml(p.paperExercise)}</div>` : ""}
+
+          ${p.url ? `
+            <div style="display:flex; justify-content:flex-end;">
+              <a class="btn btn-primary btn-xs" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Orijinal Makale ↗</a>
+            </div>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+  }
+
   function renderMathTab() {
     if (!DATA || !DATA.MATH_ROADMAP) return;
     const member = getActiveMember();
     populateMathPlannerSelects();
     renderMathNextFocus(member);
     renderMathStages();
+    renderMathPapersSection(member);
     renderMathDepGraph(member);
     renderMathDiagnostic();
     updateMathPlanner();
@@ -2809,6 +2955,7 @@
     renderLibraryGrid();
     renderMathNextFocus(member);
     renderMathStages();
+    renderMathPapersSection(member);
     renderMathDepGraph(member);
     updateMathPlanner();
     const modal = $("progressModal");
@@ -2882,6 +3029,22 @@
         if (isNowDone) member.mathTopics[mtid] = true;
         else delete member.mathTopics[mtid];
         logItemCompletion(member, mtid, isNowDone);
+        saveState();
+        refreshAllProgressUI();
+        return;
+      }
+
+      const mathPaperBtn = target.closest("[data-math-paper-id]");
+      if (mathPaperBtn) {
+        const pid = mathPaperBtn.getAttribute("data-math-paper-id");
+        const member = getActiveMember();
+        if (!member.mathPapers || typeof member.mathPapers !== "object") {
+          member.mathPapers = {};
+        }
+        const isNowDone = !member.mathPapers[pid];
+        if (isNowDone) member.mathPapers[pid] = true;
+        else delete member.mathPapers[pid];
+        logItemCompletion(member, pid, isNowDone);
         saveState();
         refreshAllProgressUI();
         return;
@@ -3260,6 +3423,14 @@
     if ($("mathDeSearch")) {
       $("mathDeSearch").addEventListener("input", renderMathDeGlossary);
     }
+    ["mathPaperSearch", "mathPaperStageFilter", "mathPaperDiffFilter"].forEach((id) => {
+      const el = $(id);
+      if (el) {
+        const onPaperFilter = () => renderMathPapersSection(getActiveMember());
+        el.addEventListener("input", onPaperFilter);
+        el.addEventListener("change", onPaperFilter);
+      }
+    });
     if ($("applyDiagToPlannerBtn")) {
       $("applyDiagToPlannerBtn").addEventListener("click", () => {
         const recIdx = computeDiagnosticStartStage(mathDiagAnswers);
@@ -3391,6 +3562,7 @@
         member.topics = {};
         member.weeks = {};
         member.mathTopics = {};
+        member.mathPapers = {};
         member.bookmarks = {};
         member.activityLog = {};
         member.loginDays = [];

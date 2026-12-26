@@ -604,6 +604,7 @@
 
           <div class="sub-pills" role="tablist" aria-label="İleri Matematik alt sekmeleri" data-subtab-group="matematik">
             <button class="sub-pill active" data-subtab-group="matematik" data-subtab="sub-math-roadmap" type="button" role="tab" aria-selected="true">9 Aşamalı Yol Haritası</button>
+            <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-papers" type="button" role="tab" aria-selected="false">Makale Makale Matematik</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-map" type="button" role="tab" aria-selected="false">Harita &amp; Seviye Testi</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-planner" type="button" role="tab" aria-selected="false">Kişisel Çalışma Planlayıcısı</button>
             <button class="sub-pill" data-subtab-group="matematik" data-subtab="sub-math-filter" type="button" role="tab" aria-selected="false">Anti-Çöp Filtresi &amp; Çalışma Sistemi</button>
@@ -626,6 +627,40 @@
             </div>
 
             <div id="mathStagesContainer"></div>
+          </div>
+
+          <div id="sub-math-papers" class="sub-panel" hidden>
+            <div class="section-intro">
+              <h3>Makale Makale Hangi Matematiğe Çalışmalısın?</h3>
+              <p class="muted">Yapay zekâ tarihinin 24 dönüm noktası makalesi için çekirdek denklem, gerekli matematik ön koşulları, okuma sırası ve somut türetme alıştırması.</p>
+            </div>
+
+            <div class="toolbar">
+              <input id="mathPaperSearch" class="input input-search" type="search" placeholder="Makale, yazar, denklem veya matematik konusu ara (örn. Attention, LoRA, SVD, KL)..." />
+              <select id="mathPaperStageFilter" class="select">
+                <option value="all">Tüm Aşamalar</option>
+                <option value="ms-0">M0 — Lise Eksik Kapatma</option>
+                <option value="ms-1">M1 — Kanıt, Mantık &amp; Ayrık Mat.</option>
+                <option value="ms-2">M2 — Tek &amp; Çok Değişkenli Kalkülüs</option>
+                <option value="ms-3">M3 — Lineer Cebir</option>
+                <option value="ms-4">M4 — Olasılık, İstatistik &amp; Bilgi Teorisi</option>
+                <option value="ms-5">M5 — Diferansiyel Denklemler &amp; Sistemler</option>
+                <option value="ms-6">M6 — Sayısal Analiz &amp; Optimizasyon</option>
+                <option value="ms-7">M7 — Derin Öğrenme &amp; İleri Stokastik</option>
+                <option value="ms-8">M8 — Araştırma AI</option>
+              </select>
+              <select id="mathPaperDiffFilter" class="select">
+                <option value="all">Tüm Zorluklar</option>
+                <option value="Temel">Temel</option>
+                <option value="Orta">Orta</option>
+                <option value="İleri">İleri</option>
+                <option value="Araştırma">Araştırma</option>
+              </select>
+              <span id="mathPaperCountBadge" class="badge badge-neutral">24 makale</span>
+            </div>
+
+            <div id="mathPaperSummary" class="cal-progress-summary" style="margin-bottom:12px;"></div>
+            <div id="mathPapersGrid" class="grid-2"></div>
           </div>
 
           <div id="sub-math-map" class="sub-panel" hidden>
